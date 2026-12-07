@@ -23,7 +23,7 @@ public class ShortUrlController {
     @PostMapping("/api/v1/urls")
     public ResponseEntity<CreateShortUrlResponse> createShortUrl(
             @Valid @RequestBody CreateShortUrlRequest request) {
-        CreateShortUrlResponse response = shortUrlService.createShortUrl(request.longUrl());
+        CreateShortUrlResponse response = shortUrlService.createShortUrl(request);
 
         return ResponseEntity
                 .status(HttpStatus.CREATED)

@@ -26,12 +26,24 @@ public class ShortUrl {
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
+    @Column(name = "expires_at")
+    private Instant expiresAt;
+
+    @Column(name = "is_custom", nullable = false)
+    private boolean custom;
+
     protected ShortUrl() {
     }
 
-    public ShortUrl(String longUrl) {
+    public ShortUrl(String longUrl, Instant expiresAt, boolean custom) {
         this.longUrl = longUrl;
         this.createdAt = Instant.now();
+        this.expiresAt = expiresAt;
+        this.custom = custom;
+    }
+
+    public boolean isExpired() {
+        return expiresAt != null && Instant.now().isAfter(expiresAt);
     }
 
     public Long getId() {
@@ -48,6 +60,14 @@ public class ShortUrl {
 
     public Instant getCreatedAt() {
         return createdAt;
+    }
+
+    public Instant getExpiresAt() {
+        return expiresAt;
+    }
+
+    public boolean isCustom() {
+        return custom;
     }
 
     public void setShortCode(String shortCode) {

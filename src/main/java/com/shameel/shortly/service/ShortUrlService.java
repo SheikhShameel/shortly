@@ -1,15 +1,32 @@
 package com.shameel.shortly.service;
 
+import com.shameel.shortly.dto.CreateShortUrlRequest;
 import com.shameel.shortly.dto.CreateShortUrlResponse;
 import com.shameel.shortly.entity.ShortUrl;
+import com.shameel.shortly.exception.AliasAlreadyExistsException;
+import com.shameel.shortly.exception.InvalidUrlException;
+import com.shameel.shortly.exception.ShortUrlNotFoundException;
 import com.shameel.shortly.repository.ShortUrlRepository;
 import com.shameel.shortly.util.Base62Encoder;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.net.URI;
+import java.net.URISyntaxException;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.Set;
+import java.util.regex.Pattern;
+
 @Service
 public class ShortUrlService {
+
+    private static final Pattern ALIAS_PATTERN = Pattern.compile("^[a-zA-Z0-9_-]+$");
+
+    private static final Set<String> RESERVED_ALIASES = Set.of("api", "hello", "admin", "login", "actuator", "static",
+            "health");
 
     private final ShortUrlRepository repository;
     private final Base62Encoder base62Encoder;
@@ -25,25 +42,110 @@ public class ShortUrlService {
     }
 
     @Transactional
-    public CreateShortUrlResponse createShortUrl(String longUrl) {
-        ShortUrl entity = new ShortUrl(longUrl);
+    public CreateShortUrlResponse createShortUrl(CreateShortUrlRequest request) {
+        String cleanUrl = request.longUrl().trim();
+        validateUrl(cleanUrl);
 
+        Instant expiresAt = resolveExpiry(request.expiresInDays());
+        String alias = normaliseAlias(request.customAlias());
+
+        if (alias != null) {
+            return createWithAlias(cleanUrl, alias, expiresAt);
+        }
+        return createWithGeneratedCode(cleanUrl, expiresAt);
+    }
+
+    private CreateShortUrlResponse createWithAlias(
+            String longUrl, String alias, Instant expiresAt) {
+
+        validateAlias(alias);
+
+        if (repository.existsByShortCode(alias)) {
+            throw new AliasAlreadyExistsException(alias);
+        }
+
+        ShortUrl entity = new ShortUrl(longUrl, expiresAt, true);
+        entity.setShortCode(alias);
+
+        try {
+            entity = repository.saveAndFlush(entity);
+        } catch (DataIntegrityViolationException e) {
+            throw new AliasAlreadyExistsException(alias);
+        }
+
+        return toResponse(entity);
+    }
+
+    private CreateShortUrlResponse createWithGeneratedCode(
+            String longUrl, Instant expiresAt) {
+
+        ShortUrl entity = new ShortUrl(longUrl, expiresAt, false);
         entity = repository.saveAndFlush(entity);
 
-        String shortCode = base62Encoder.encode(entity.getId());
-        entity.setShortCode(shortCode);
+        entity.setShortCode(base62Encoder.encode(entity.getId()));
 
-        return new CreateShortUrlResponse(
-                shortCode,
-                baseUrl + "/" + shortCode,
-                entity.getLongUrl(),
-                entity.getCreatedAt());
+        return toResponse(entity);
     }
 
     @Transactional(readOnly = true)
     public String getLongUrl(String shortCode) {
-        return repository.findByShortCode(shortCode)
-                .map(ShortUrl::getLongUrl)
-                .orElseThrow(() -> new IllegalArgumentException("Short URL not found"));
+        ShortUrl entity = repository.findByShortCode(shortCode)
+                .orElseThrow(() -> new ShortUrlNotFoundException(shortCode));
+
+        if (entity.isExpired()) {
+            throw new ShortUrlNotFoundException(shortCode);
+        }
+
+        return entity.getLongUrl();
+    }
+
+    private CreateShortUrlResponse toResponse(ShortUrl entity) {
+        return new CreateShortUrlResponse(
+                entity.getShortCode(),
+                baseUrl + "/" + entity.getShortCode(),
+                entity.getLongUrl(),
+                entity.getCreatedAt(),
+                entity.getExpiresAt());
+    }
+
+    private Instant resolveExpiry(Integer expiresInDays) {
+        if (expiresInDays == null) {
+            return null;
+        }
+        return Instant.now().plus(expiresInDays, ChronoUnit.DAYS);
+    }
+
+    private String normaliseAlias(String alias) {
+        if (alias == null || alias.isBlank()) {
+            return null;
+        }
+        return alias.trim();
+    }
+
+    private void validateAlias(String alias) {
+        if (!ALIAS_PATTERN.matcher(alias).matches()) {
+            throw new InvalidUrlException(
+                    "Alias may only contain letters, numbers, hyphens and underscores");
+        }
+        if (RESERVED_ALIASES.contains(alias.toLowerCase())) {
+            throw new InvalidUrlException("Alias '" + alias + "' is reserved");
+        }
+    }
+
+    private void validateUrl(String url) {
+        try {
+            URI uri = new URI(url);
+            String scheme = uri.getScheme();
+
+            boolean isHttp = "http".equalsIgnoreCase(scheme)
+                    || "https".equalsIgnoreCase(scheme);
+
+            if (!isHttp || uri.getHost() == null) {
+                throw new InvalidUrlException(
+                        "URL must start with http:// or https:// and have a valid domain");
+            }
+        } catch (URISyntaxException e) {
+            throw new InvalidUrlException("URL format is invalid");
+        }
     }
 }
