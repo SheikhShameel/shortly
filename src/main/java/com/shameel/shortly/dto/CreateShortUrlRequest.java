@@ -1,10 +1,11 @@
 package com.shameel.shortly.dto;
 
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 
 public record CreateShortUrlRequest(
 
-        @NotBlank(message = "Long URL is required") String longUrl
+                @NotBlank(message = "Long URL is required") @Size(max = 2048, message = "Long URL must be at most 2048 characters") String longUrl
 
 ) {
 }
