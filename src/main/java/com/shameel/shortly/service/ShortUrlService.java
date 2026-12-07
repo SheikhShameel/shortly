@@ -15,8 +15,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
 
@@ -30,14 +32,17 @@ public class ShortUrlService {
 
     private final ShortUrlRepository repository;
     private final Base62Encoder base62Encoder;
+    private final UrlCacheService cache;
     private final String baseUrl;
 
     public ShortUrlService(
             ShortUrlRepository repository,
             Base62Encoder base62Encoder,
+            UrlCacheService cache,
             @Value("${app.base-url:http://localhost:8080}") String baseUrl) {
         this.repository = repository;
         this.base62Encoder = base62Encoder;
+        this.cache = cache;
         this.baseUrl = baseUrl;
     }
 
@@ -89,14 +94,31 @@ public class ShortUrlService {
 
     @Transactional(readOnly = true)
     public String getLongUrl(String shortCode) {
+        Optional<String> cached = cache.get(shortCode);
+        if (cached.isPresent()) {
+            return cached.get();
+        }
+
         ShortUrl entity = repository.findByShortCode(shortCode)
                 .orElseThrow(() -> new ShortUrlNotFoundException(shortCode));
 
         if (entity.isExpired()) {
+            cache.evict(shortCode);
             throw new ShortUrlNotFoundException(shortCode);
         }
 
+        cacheEntity(entity);
+
         return entity.getLongUrl();
+    }
+
+    private void cacheEntity(ShortUrl entity) {
+        if (entity.getExpiresAt() == null) {
+            cache.put(entity.getShortCode(), entity.getLongUrl());
+        } else {
+            Duration untilExpiry = Duration.between(Instant.now(), entity.getExpiresAt());
+            cache.put(entity.getShortCode(), entity.getLongUrl(), untilExpiry);
+        }
     }
 
     private CreateShortUrlResponse toResponse(ShortUrl entity) {
