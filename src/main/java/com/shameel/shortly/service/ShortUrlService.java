@@ -12,7 +12,8 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
+import com.shameel.shortly.dto.AnalyticsResponse;
+import com.shameel.shortly.repository.ClickStatsRepository;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.time.Duration;
@@ -29,21 +30,43 @@ public class ShortUrlService {
 
     private static final Set<String> RESERVED_ALIASES = Set.of("api", "hello", "admin", "login", "actuator", "static",
             "health");
-
     private final ShortUrlRepository repository;
+    private final ClickStatsRepository clickStatsRepository;
     private final Base62Encoder base62Encoder;
     private final UrlCacheService cache;
     private final String baseUrl;
 
     public ShortUrlService(
             ShortUrlRepository repository,
+            ClickStatsRepository clickStatsRepository,
             Base62Encoder base62Encoder,
             UrlCacheService cache,
             @Value("${app.base-url:http://localhost:8080}") String baseUrl) {
         this.repository = repository;
+        this.clickStatsRepository = clickStatsRepository;
         this.base62Encoder = base62Encoder;
         this.cache = cache;
         this.baseUrl = baseUrl;
+    }
+
+    @Transactional(readOnly = true)
+    public AnalyticsResponse getAnalytics(String shortCode) {
+        ShortUrl entity = repository.findByShortCode(shortCode)
+                .orElseThrow(() -> new ShortUrlNotFoundException(shortCode));
+
+        return clickStatsRepository.findById(shortCode)
+                .map(stats -> new AnalyticsResponse(
+                        shortCode,
+                        entity.getLongUrl(),
+                        stats.getTotalClicks(),
+                        stats.getLastClicked(),
+                        entity.getCreatedAt()))
+                .orElseGet(() -> new AnalyticsResponse(
+                        shortCode,
+                        entity.getLongUrl(),
+                        0L,
+                        null,
+                        entity.getCreatedAt()));
     }
 
     @Transactional
