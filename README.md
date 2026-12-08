@@ -3,7 +3,11 @@
 A scalable URL shortener built with Java 21 and Spring Boot 4, designed around the parts that actually matter at scale: fast redirects, distributed rate limiting, and analytics that never block the hot path.
 
 Short links are the easy part. Keeping a redirect fast when traffic grows is the interesting problem, and every design decision in this project is documented and measured.
+Links
 
+• Repository: GitHub (https://github.com/SheikhShameel/shortly)
+• Frontend (local): http://localhost:5173
+• API via Nginx (local): http://localhost:8080
 ## Contents
 
 - [What it does](#what-it-does)
