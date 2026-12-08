@@ -3,11 +3,7 @@
 A scalable URL shortener built with Java 21 and Spring Boot 4, designed around the parts that actually matter at scale: fast redirects, distributed rate limiting, and analytics that never block the hot path.
 
 Short links are the easy part. Keeping a redirect fast when traffic grows is the interesting problem, and every design decision in this project is documented and measured.
-Links
 
-• Repository: GitHub (https://github.com/SheikhShameel/shortly)
-• Frontend (local): http://localhost:5173
-• API via Nginx (local): http://localhost:8080
 ## Contents
 
 - [What it does](#what-it-does)
@@ -40,7 +36,7 @@ Links
 
 ## Architecture
 
-```text
+```
                           Client
                             │
                             ▼
@@ -65,7 +61,7 @@ Links
 
 ### Redirect path
 
-```text
+```
 GET /{code}
   → Redis GET shorturl:{code}
       hit  → 302 (PostgreSQL never touched)
@@ -79,7 +75,7 @@ The Kafka publish happens after the lookup succeeds and never blocks the respons
 
 ### Write path
 
-```text
+```
 POST /api/v1/urls
   → validate X-API-Key against api_keys
   → token bucket check in Redis (Lua, atomic)
@@ -111,7 +107,7 @@ Base URL when running locally: `http://localhost:8080`
 
 ### Create an API key
 
-```http
+```
 POST /api/v1/keys?owner=shameel
 ```
 
@@ -119,13 +115,11 @@ Returns `201` with the raw key as plain text. Store it; it is required for every
 
 ### Create a short URL
 
-```http
+```
 POST /api/v1/urls
 Content-Type: application/json
 X-API-Key: <your key>
-```
 
-```json
 {
   "longUrl": "https://github.com",
   "customAlias": "my-repo",
@@ -149,7 +143,7 @@ X-API-Key: <your key>
 
 ### Redirect
 
-```http
+```
 GET /{shortCode}
 ```
 
@@ -159,7 +153,7 @@ Returns `302 Found` with a `Location` header. No API key required, because anyon
 
 ### Analytics
 
-```http
+```
 GET /api/v1/analytics/{shortCode}
 X-API-Key: <your key>
 ```
@@ -450,7 +444,7 @@ These are real and deliberate, not oversights.
 
 ## Project layout
 
-```text
+```
 shortly/
 ├── src/main/java/com/shameel/shortly/
 │   ├── config/          Redis template, CORS
@@ -474,3 +468,8 @@ shortly/
 ├── Dockerfile
 └── docker-compose.yml
 ```
+
+## Next steps
+
+1. Add a screenshot of the dashboard near the top of this file.
+2. Deploy the Compose stack to a single VM or split the services across Railway, Render or Fly.io, then update the base URL in this README.
