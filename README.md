@@ -249,7 +249,7 @@ Do not use fuser -k 8080/tcp while Compose is running. It kills Docker's port-fo
 
 Frontend
 
-A React dashboard lives in frontend/.
+A React dashboard lives in frontend/. It uses a cardboard and shipping-label design; see frontend/README.md for the design system and which analytics are real versus sample data.
 
 cd frontend
 npm install
@@ -411,3 +411,9 @@ shortly/
 ├── Dockerfile
 └── docker-compose.yml
 
+Next steps for this repository
+
+1. Run the k6 load test and replace the four TO MEASURE values in the results table.
+2. Add a screenshot of the dashboard near the top of this file.
+3. Push to GitHub and add the repository link to your resume.
+4. Deploy the Compose stack to a single VM or split the services across Railway, Render or Fly.io, then update the base URL in this README.

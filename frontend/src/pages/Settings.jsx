@@ -1,247 +1,144 @@
 import { useState } from "react";
-import {
-  Check,
-  Copy,
-  Eye,
-  EyeOff,
-  KeyRound,
-  Loader2,
-  ShieldCheck,
-  Trash2,
-} from "lucide-react";
+import { Check, Copy, Eye, EyeOff, KeyRound, Loader2, Trash2 } from "lucide-react";
 import { createApiKey } from "../lib/api";
-import { getApiKey, removeApiKey, saveApiKey } from "../lib/storage";
+import { removeApiKey, saveApiKey, useApiKey } from "../lib/storage";
+import { PageHeader, Panel, Stamp } from "../components/ui";
+
+const SPECS = [
+  ["Authentication", "X-API-Key request header"],
+  ["Rate limit", "10-request token bucket"],
+  ["Refill rate", "10 tokens per minute"],
+  ["Coordination", "Atomic Redis Lua script"],
+];
 
 export default function Settings() {
+  const apiKey = useApiKey();
   const [owner, setOwner] = useState("shameel");
-  const [apiKey, setApiKey] = useState(getApiKey());
   const [visible, setVisible] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState("");
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
   async function generateKey() {
-    if (!owner.trim()) {
-      setError("Enter an owner name.");
-      return;
-    }
-
+    if (!owner.trim()) return setError("Enter an owner name.");
     setLoading(true);
     setError("");
     setMessage("");
-
     try {
-      const key = await createApiKey(owner.trim());
-      saveApiKey(key);
-      setApiKey(key);
+      saveApiKey(await createApiKey(owner.trim()));
       setVisible(true);
-      setMessage("API key generated and saved in this browser.");
-    } catch (requestError) {
-      setError(requestError.message);
+      setMessage("Key generated and saved in this browser.");
+    } catch (e) {
+      setError(e.message);
     } finally {
       setLoading(false);
     }
   }
 
-  async function copyKey() {
-    await navigator.clipboard.writeText(apiKey);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1800);
+  async function copy(text, id) {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(id);
+      setTimeout(() => setCopied(""), 1800);
+    } catch {
+      setError("Copy failed. Select the text and copy it manually.");
+    }
   }
 
   function deleteKey() {
     removeApiKey();
-    setApiKey("");
     setVisible(false);
-    setMessage("API key removed from this browser.");
+    setMessage("Key removed from this browser.");
     setError("");
   }
 
-  const maskedKey = apiKey
-    ? `${apiKey.slice(0, 7)}${"•".repeat(24)}${apiKey.slice(-5)}`
-    : "";
+  const masked = apiKey ? `${apiKey.slice(0, 6)}${"•".repeat(24)}${apiKey.slice(-4)}` : "";
+  const origin = typeof window !== "undefined" ? window.location.origin : "";
+  const snippet = `curl -X POST ${origin}/backend/api/v1/urls \\
+  -H "X-API-Key: ${visible && apiKey ? apiKey : "<your-key>"}" \\
+  -H "Content-Type: application/json" \\
+  -d '{"longUrl":"https://example.com","customAlias":"demo"}'`;
 
   return (
     <div>
-      <header className="mb-9">
-        <p className="mb-2 text-xs font-bold uppercase tracking-[0.14em] text-[#5596ff]">
-          Access control
-        </p>
+      <PageHeader title="API key">
+        Shortly checks the X-API-Key header on every request that creates links or reads analytics.
+      </PageHeader>
 
-        <h1 className="font-display text-3xl font-bold">API key</h1>
-
-        <p className="mt-2 max-w-2xl text-[#93a4bd]">
-          Shortly authenticates write and analytics requests using the
-          X-API-Key header.
-        </p>
-      </header>
-
-      <section className="surface mb-6 p-6">
-        <div className="mb-6 flex items-start gap-3">
-          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[#347ff7]/12">
-            <KeyRound size={20} className="text-[#5596ff]" />
-          </span>
-
-          <div>
-            <h2 className="font-display text-lg font-bold">
-              Generate an API key
-            </h2>
-
-            <p className="mt-1 text-sm leading-relaxed text-[#93a4bd]">
-              The backend generates a 43-character key using SecureRandom.
-            </p>
-          </div>
-        </div>
-
-        <div className="grid gap-4 sm:grid-cols-[1fr_auto] sm:items-end">
-          <div>
-            <label className="label" htmlFor="owner">
-              Owner name
-            </label>
-
-            <input
-              id="owner"
-              className="field"
-              value={owner}
-              onChange={(event) => setOwner(event.target.value)}
-              placeholder="shameel"
-              maxLength={100}
-            />
-          </div>
-
-          <button
-            className="btn-primary min-h-11"
-            onClick={generateKey}
-            disabled={loading}
-          >
-            {loading ? (
-              <Loader2 size={16} className="animate-spin" />
-            ) : (
-              <KeyRound size={16} />
-            )}
-            {loading ? "Generating" : "Generate key"}
-          </button>
-        </div>
-
-        {error && (
-          <div className="mt-5 rounded-xl border border-red-400/20 bg-red-400/8 px-4 py-3 text-sm text-red-300">
-            {error}
-          </div>
-        )}
-
-        {message && (
-          <div className="mt-5 rounded-xl border border-emerald-400/20 bg-emerald-400/8 px-4 py-3 text-sm text-emerald-300">
-            {message}
-          </div>
-        )}
-      </section>
-
-      {apiKey ? (
-        <section className="surface mb-6 p-6">
-          <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <section className="sheet relative p-5 pt-8 sm:p-6 sm:pt-8" aria-labelledby="issue-title">
+          <span className="tape" style={{ top: -12, right: 32, transform: "rotate(3deg)" }} />
+          <h2 id="issue-title" className="display text-[1.9rem]">Issue a key</h2>
+          <p className="mt-1 mb-5 text-[14px] muted">The backend generates a 43-character key with SecureRandom.</p>
+          <div className="grid gap-4">
             <div>
-              <p className="label">Active key</p>
+              <label className="label" htmlFor="owner">Owner name</label>
+              <input id="owner" className="field" value={owner} onChange={(e) => setOwner(e.target.value)} placeholder="shameel" maxLength={100} />
+              <p className="hint">Used to label the key in the database</p>
+            </div>
+            {error && <div className="notice notice-error" role="alert">{error}</div>}
+            {message && <div className="notice notice-ok" role="status">{message}</div>}
+            <div>
+              <button className="btn btn-primary btn-lg" onClick={generateKey} disabled={loading}>
+                {loading ? <Loader2 size={17} className="animate-spin" /> : <KeyRound size={17} />}
+                {loading ? "Generating" : apiKey ? "Generate a new key" : "Generate key"}
+              </button>
+            </div>
+          </div>
+        </section>
 
-              <p className="max-w-2xl break-all font-mono text-sm leading-7 text-[#d9e2f1]">
-                {visible ? apiKey : maskedKey}
+        <section className="sheet overflow-hidden" aria-labelledby="active-title">
+          <div className="flex items-center justify-between gap-3 px-5 py-3 sm:px-6" style={{ background: "var(--ink)", color: "var(--paper)" }}>
+            <h2 id="active-title" className="display text-[1.35rem]">Active key</h2>
+            {apiKey ? <Stamp tone="green" small style={{ color: "#8fe0ae" }}>Active</Stamp> : <Stamp tone="red" small style={{ color: "#ff9d92" }}>Missing</Stamp>}
+          </div>
+          {apiKey ? (
+            <div className="p-5 sm:p-6">
+              <p className="code m-0 break-all text-[1.02rem] leading-7">{visible ? apiKey : masked}</p>
+              <div className="mt-5 flex flex-wrap gap-2">
+                <button className="btn btn-sm" onClick={() => setVisible((v) => !v)}>
+                  {visible ? <EyeOff size={14} /> : <Eye size={14} />}{visible ? "Hide" : "Reveal"}
+                </button>
+                <button className="btn btn-sm" onClick={() => copy(apiKey, "key")}>
+                  {copied === "key" ? <Check size={14} /> : <Copy size={14} />}{copied === "key" ? "Copied" : "Copy"}
+                </button>
+                <button className="btn btn-sm" onClick={deleteKey}><Trash2 size={14} /> Remove from browser</button>
+              </div>
+              <p className="mt-5 text-[13px] leading-relaxed muted">
+                The key lives in this browser's local storage. Removing it here does not deactivate it in the database.
               </p>
             </div>
-
-            <span className="inline-flex w-fit items-center gap-2 rounded-full border border-emerald-400/20 bg-emerald-400/8 px-3 py-1.5 text-xs font-bold text-emerald-300">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-              Active
-            </span>
-          </div>
-
-          <div className="mt-5 flex flex-wrap gap-2">
-            <button
-              className="btn-secondary"
-              onClick={() => setVisible(!visible)}
-            >
-              {visible ? <EyeOff size={15} /> : <Eye size={15} />}
-              {visible ? "Hide" : "Reveal"}
-            </button>
-
-            <button className="btn-secondary" onClick={copyKey}>
-              {copied ? (
-                <Check size={15} className="text-emerald-400" />
-              ) : (
-                <Copy size={15} />
-              )}
-              {copied ? "Copied" : "Copy"}
-            </button>
-
-            <button className="btn-secondary" onClick={deleteKey}>
-              <Trash2 size={15} />
-              Remove from browser
-            </button>
-          </div>
-
-          <p className="mt-5 text-xs leading-relaxed text-[#687a97]">
-            The key is stored in this browser’s local storage. Removing it here
-            does not deactivate the database record.
-          </p>
+          ) : (
+            <p className="p-6 text-[14.5px] muted">No key saved in this browser. Issue one to start creating links.</p>
+          )}
         </section>
-      ) : (
-        <section className="surface mb-6 px-6 py-12 text-center">
-          <KeyRound size={26} className="mx-auto text-[#3b4b66]" />
+      </div>
 
-          <p className="mt-4 font-semibold">No active API key</p>
-
-          <p className="mt-1 text-sm text-[#8090aa]">
-            Generate one above before creating short links.
-          </p>
-        </section>
-      )}
-
-      <section className="surface p-6">
-        <div className="mb-5 flex items-center gap-3">
-          <ShieldCheck size={19} className="text-[#5596ff]" />
-
-          <h2 className="font-display text-lg font-bold">
-            Security and limits
-          </h2>
-        </div>
-
-        <dl className="grid gap-5 sm:grid-cols-2">
-          <div>
-            <dt className="text-xs font-bold uppercase tracking-wider text-[#687a97]">
-              Authentication
-            </dt>
-            <dd className="mt-2 text-sm text-[#c1ccdc]">
-              X-API-Key request header
-            </dd>
-          </div>
-
-          <div>
-            <dt className="text-xs font-bold uppercase tracking-wider text-[#687a97]">
-              Rate limit
-            </dt>
-            <dd className="mt-2 text-sm text-[#c1ccdc]">
-              10-request token bucket
-            </dd>
-          </div>
-
-          <div>
-            <dt className="text-xs font-bold uppercase tracking-wider text-[#687a97]">
-              Refill rate
-            </dt>
-            <dd className="mt-2 text-sm text-[#c1ccdc]">
-              10 tokens per minute
-            </dd>
-          </div>
-
-          <div>
-            <dt className="text-xs font-bold uppercase tracking-wider text-[#687a97]">
-              Coordination
-            </dt>
-            <dd className="mt-2 text-sm text-[#c1ccdc]">
-              Atomic Redis Lua script
-            </dd>
-          </div>
-        </dl>
-      </section>
+      <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
+        <Panel title="Limits">
+          <dl className="m-0 divide-perf">
+            {SPECS.map(([k, v]) => (
+              <div key={k} className="flex items-baseline justify-between gap-4 py-3 first:pt-0 last:pb-0">
+                <dt className="text-[14px] font-semibold muted">{k}</dt>
+                <dd className="m-0 text-right text-[14.5px]">{v}</dd>
+              </div>
+            ))}
+          </dl>
+        </Panel>
+        <Panel
+          title="Use it from the terminal"
+          actions={
+            <button className="btn btn-sm" onClick={() => copy(snippet, "snippet")}>
+              {copied === "snippet" ? <Check size={14} /> : <Copy size={14} />}{copied === "snippet" ? "Copied" : "Copy"}
+            </button>
+          }
+        >
+          <pre className="m-0 overflow-x-auto rounded-[3px] p-4 text-[12.5px] leading-6" style={{ background: "var(--ink)", color: "var(--paper)", fontFamily: "var(--font-code)" }}>
+            {snippet}
+          </pre>
+        </Panel>
+      </div>
     </div>
   );
 }
