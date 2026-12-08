@@ -1,0 +1,132 @@
+@import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap");
+@import "tailwindcss";
+
+:root {
+  font-family: "DM Sans", sans-serif;
+  color: #f7f9fc;
+  background: #070b14;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  min-width: 320px;
+  min-height: 100vh;
+  margin: 0;
+  background:
+    radial-gradient(circle at 15% 0%, rgba(47, 124, 246, 0.14), transparent 28rem),
+    radial-gradient(circle at 90% 25%, rgba(38, 203, 166, 0.08), transparent 26rem),
+    #070b14;
+}
+
+button,
+input,
+select {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+.font-display {
+  font-family: "Space Grotesk", sans-serif;
+}
+
+.surface {
+  border: 1px solid #1d2940;
+  border-radius: 20px;
+  background: rgba(13, 20, 35, 0.88);
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.25);
+  backdrop-filter: blur(16px);
+}
+
+.btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 0;
+  border-radius: 12px;
+  padding: 11px 17px;
+  background: #347ff7;
+  color: white;
+  font-size: 14px;
+  font-weight: 700;
+  transition: background 150ms ease, transform 150ms ease;
+}
+
+.btn-primary:hover {
+  background: #5596ff;
+  transform: translateY(-1px);
+}
+
+.btn-primary:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+  transform: none;
+}
+
+.btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1px solid #263550;
+  border-radius: 12px;
+  padding: 10px 16px;
+  background: #101827;
+  color: #b7c4d9;
+  font-size: 14px;
+  font-weight: 600;
+  transition: border-color 150ms ease, color 150ms ease;
+}
+
+.btn-secondary:hover {
+  border-color: #347ff7;
+  color: white;
+}
+
+.field {
+  width: 100%;
+  border: 1px solid #263550;
+  border-radius: 12px;
+  outline: none;
+  background: #080d17;
+  padding: 12px 14px;
+  color: #f7f9fc;
+  font-size: 14px;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.field::placeholder {
+  color: #52627d;
+}
+
+.field:focus {
+  border-color: #347ff7;
+  box-shadow: 0 0 0 4px rgba(52, 127, 247, 0.12);
+}
+
+.label {
+  display: block;
+  margin-bottom: 8px;
+  color: #8090aa;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+::selection {
+  background: rgba(52, 127, 247, 0.35);
+}
